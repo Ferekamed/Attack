@@ -1,0 +1,141 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidVehicle(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.vin is string && data.vin.size() == 17 && data.vin.matches('^[A-HJ-NPR-Z0-9]{17}$') &&
+             data.make is string && data.make.size() >= 1 && data.make.size() <= 60 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+             data.modelYear is string && data.modelYear.size() <= 10 &&
+             data.engineInfo is string && data.engineInfo.size() <= 120 &&
+             data.fuelType is string && data.fuelType.size() <= 40 &&
+             data.transmission is string && data.transmission.size() <= 60 &&
+             data.bodyClass is string && data.bodyClass.size() <= 60 &&
+             data.plantCountry is string && data.plantCountry.size() <= 60 &&
+             (!('plateNumber' in data) || (data.plateNumber is string && data.plateNumber.size() <= 16)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    function isValidQuote(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 30)) &&
+             data.vin is string && data.vin.size() == 17 && data.vin.matches('^[A-HJ-NPR-Z0-9]{17}$') &&
+             data.vehicleTitle is string && data.vehicleTitle.size() >= 1 && data.vehicleTitle.size() <= 120 &&
+             data.status is string && data.status in ['DRAFT', 'SENT', 'APPROVED'] &&
+             data.marginPercent is int && data.marginPercent >= 0 && data.marginPercent <= 200 &&
+             data.totalNetTry is number && data.totalNetTry >= 0 && data.totalNetTry <= 10000000 &&
+             data.totalWithMarginTry is number && data.totalWithMarginTry >= 0 && data.totalWithMarginTry <= 30000000 &&
+             data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 50;
+    }
+
+    function isValidQuoteItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.oemCode is string && data.oemCode.size() >= 1 && data.oemCode.size() <= 40 &&
+             data.partName is string && data.partName.size() >= 1 && data.partName.size() <= 120 &&
+             data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 100 &&
+             data.unitPriceTry is number && data.unitPriceTry >= 0 && data.unitPriceTry <= 1000000;
+    }
+
+    match /users/{userId}/vehicles/{vehicleId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(vehicleId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(vehicleId) &&
+                       incoming().keys().hasAll(['userId', 'vin', 'make', 'model', 'modelYear', 'engineInfo', 'fuelType', 'transmission', 'bodyClass', 'plantCountry', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'vin', 'make', 'model', 'modelYear', 'engineInfo', 'fuelType', 'transmission', 'bodyClass', 'plantCountry', 'plateNumber', 'notes', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidVehicle(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(vehicleId) &&
+                       isValidVehicle(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().vin == existing().vin &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['plateNumber', 'notes', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(vehicleId);
+    }
+
+    match /users/{userId}/quotes/{quoteId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(quoteId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(quoteId) &&
+                       incoming().keys().hasAll(['userId', 'customerName', 'vin', 'vehicleTitle', 'status', 'marginPercent', 'totalNetTry', 'totalWithMarginTry', 'itemCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'customerName', 'customerPhone', 'vin', 'vehicleTitle', 'status', 'marginPercent', 'totalNetTry', 'totalWithMarginTry', 'itemCount', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'DRAFT' &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidQuote(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(quoteId) &&
+                       isValidQuote(incoming(), userId) &&
+                       existing().status != 'APPROVED' &&
+                       incoming().userId == existing().userId &&
+                       incoming().vin == existing().vin &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'customerPhone', 'status', 'marginPercent', 'totalNetTry', 'totalWithMarginTry', 'itemCount', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(quoteId);
+
+      match /items/{itemId} {
+        allow list: if isOwner(userId) && isValidId(quoteId);
+        allow get: if isOwner(userId) && isValidId(quoteId) && isValidId(itemId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(quoteId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'oemCode', 'partName', 'brand', 'quantity', 'unitPriceTry', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'oemCode', 'partName', 'brand', 'quantity', 'unitPriceTry', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidQuoteItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(quoteId) &&
+                         isValidId(itemId) &&
+                         isValidQuoteItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'unitPriceTry', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(quoteId) && isValidId(itemId);
+      }
+    }
+  }
+}

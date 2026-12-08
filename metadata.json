@@ -1,0 +1,6 @@
+{
+  "name": "Şase TR",
+  "description": "17 haneli şase (VIN) numarası ile araç tanıma, OEM parça kataloğu, parça şemaları ve müşteri teklif yönetimi uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

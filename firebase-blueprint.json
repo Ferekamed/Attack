@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "SavedVehicle": {
+      "title": "SavedVehicle",
+      "description": "Decoded vehicle stored in the user's Şase TR garage and lookup history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "vin": { "type": "string", "description": "17-character ISO 3779 VIN / chassis number" },
+        "make": { "type": "string", "description": "Vehicle manufacturer/brand name" },
+        "model": { "type": "string", "description": "Vehicle model name" },
+        "modelYear": { "type": "string", "description": "Model year" },
+        "engineInfo": { "type": "string", "description": "Engine displacement, cylinders, or code" },
+        "fuelType": { "type": "string", "description": "Primary fuel type" },
+        "transmission": { "type": "string", "description": "Transmission specification" },
+        "bodyClass": { "type": "string", "description": "Body class / chassis style" },
+        "plantCountry": { "type": "string", "description": "Manufacturing country" },
+        "plateNumber": { "type": "string", "description": "Optional license plate number" },
+        "notes": { "type": "string", "description": "Optional mechanic/service notes" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "vin",
+        "make",
+        "model",
+        "modelYear",
+        "engineInfo",
+        "fuelType",
+        "transmission",
+        "bodyClass",
+        "plantCountry",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerQuote": {
+      "title": "CustomerQuote",
+      "description": "Parts price quote created by the user for a customer and vehicle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "customerName": { "type": "string", "description": "Customer or workshop name" },
+        "customerPhone": { "type": "string", "description": "Optional customer phone" },
+        "vin": { "type": "string", "description": "17-character VIN" },
+        "vehicleTitle": { "type": "string", "description": "Display vehicle title" },
+        "status": { "type": "string", "enum": ["DRAFT", "SENT", "APPROVED"] },
+        "marginPercent": { "type": "integer", "description": "Profit margin percentage (0-200)" },
+        "totalNetTry": { "type": "number", "description": "Net parts total in TRY" },
+        "totalWithMarginTry": { "type": "number", "description": "Total with profit margin in TRY" },
+        "itemCount": { "type": "integer", "description": "Number of line items" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "customerName",
+        "vin",
+        "vehicleTitle",
+        "status",
+        "marginPercent",
+        "totalNetTry",
+        "totalWithMarginTry",
+        "itemCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuoteLineItem": {
+      "title": "QuoteLineItem",
+      "description": "Individual OEM or aftermarket part line item inside a CustomerQuote.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "oemCode": { "type": "string", "description": "OEM or aftermarket part code" },
+        "partName": { "type": "string", "description": "Turkish part name" },
+        "brand": { "type": "string", "description": "Part manufacturer brand" },
+        "quantity": { "type": "integer", "description": "Part quantity (1-100)" },
+        "unitPriceTry": { "type": "number", "description": "Unit price in TRY" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "oemCode",
+        "partName",
+        "brand",
+        "quantity",
+        "unitPriceTry",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/SavedVehicle" },
+      "description": "User's decoded vehicles and saved garage entries"
+    },
+    "/users/{userId}/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/CustomerQuote" },
+      "description": "User's customer parts quotes"
+    },
+    "/users/{userId}/quotes/{quoteId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/QuoteLineItem" },
+      "description": "Line items belonging to a customer quote"
+    }
+  }
+}
